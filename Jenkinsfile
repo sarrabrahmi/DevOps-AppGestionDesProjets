@@ -39,6 +39,31 @@ pipeline {
                                  fingerprint: true
             }
         }
+
+        stage('Docker Build') {
+            steps {
+                dir('backend') {
+                    sh 'docker build -t emiliaaaaa/backend-app:1.0 .'
+                }
+            }
+        }
+
+        stage('Docker Push') {
+            steps {
+                withCredentials([usernamePassword(
+                    credentialsId: 'dockerhub-credentials',
+                    usernameVariable: 'DOCKER_USER',
+                    passwordVariable: 'DOCKER_TOKEN'
+                )]) {
+                    sh '''
+                        set +x
+                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
+                        docker push emiliaaaaa/backend-app:1.0
+                        docker logout
+                    '''
+                }
+            }
+        }
     }
 
     post {
@@ -48,7 +73,7 @@ pipeline {
         }
 
         success {
-            echo 'Pipeline executee avec succes'
+            echo 'Pipeline terminee avec succes'
         }
 
         failure {
