@@ -89,3 +89,4 @@ pipeline {
             echo 'Echec de la pipeline'
         }
     }
+}
