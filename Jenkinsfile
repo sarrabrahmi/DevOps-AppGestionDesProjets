@@ -1,4 +1,3 @@
-
 pipeline {
     agent any
 
@@ -20,7 +19,17 @@ pipeline {
         stage('Unit Tests') {
             steps {
                 dir('backend') {
-                    sh 'mvn clean test'
+                    withCredentials([usernamePassword(
+                        credentialsId: 'mysql-credentials',
+                        usernameVariable: 'SPRING_DATASOURCE_USERNAME',
+                        passwordVariable: 'SPRING_DATASOURCE_PASSWORD'
+                    )]) {
+                        sh '''
+                            MYSQL_IP=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' mysql-db)
+                            export SPRING_DATASOURCE_URL="jdbc:mysql://${MYSQL_IP}:3306/test_db"
+                            mvn clean test
+                        '''
+                    }
                 }
             }
         }
@@ -80,4 +89,3 @@ pipeline {
             echo 'Echec de la pipeline'
         }
     }
-}
