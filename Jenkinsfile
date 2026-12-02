@@ -10,6 +10,7 @@ pipeline {
     }
 
     stages {
+
         stage('Checkout') {
             steps {
                 checkout scm
@@ -34,7 +35,33 @@ pipeline {
             }
         }
 
-        stage('Build Backend') {
+        stage('SonarQube Analysis') {
+            steps {
+                dir('backend') {
+                    withSonarQubeEnv('SonarQube') {
+                        sh '''
+                            mvn org.sonarsource.scanner.maven:sonar-maven-plugin:3.11.0.3922:sonar \
+                            -Dsonar.projectKey=DevOps-AppGestionDesProjets
+                        '''
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 10, unit: 'MINUTES') {
+                    script {
+                        def qg = waitForQualityGate()
+                        if (qg.status != 'OK') {
+                            error "Quality Gate failed: ${qg.status}"
+                        }
+                    }
+                }
+            }
+        }
+
+        stage('Package') {
             steps {
                 dir('backend') {
                     sh 'mvn package -DskipTests'
@@ -46,31 +73,6 @@ pipeline {
             steps {
                 archiveArtifacts artifacts: 'backend/target/*.jar',
                                  fingerprint: true
-            }
-        }
-
-        stage('Docker Build') {
-            steps {
-                dir('backend') {
-                    sh 'docker build -t emiliaaaaa/backend-app:1.0 .'
-                }
-            }
-        }
-
-        stage('Docker Push') {
-            steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-credentials',
-                    usernameVariable: 'DOCKER_USER',
-                    passwordVariable: 'DOCKER_TOKEN'
-                )]) {
-                    sh '''
-                        set +x
-                        echo "$DOCKER_TOKEN" | docker login -u "$DOCKER_USER" --password-stdin
-                        docker push emiliaaaaa/backend-app:1.0
-                        docker logout
-                    '''
-                }
             }
         }
     }
@@ -89,4 +91,3 @@ pipeline {
             echo 'Echec de la pipeline'
         }
     }
-}
